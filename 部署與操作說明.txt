@@ -1,0 +1,107 @@
+靜謐書齋 Quiet Study 班級版 v0.2
+GitHub Pages ＋ Supabase
+
+目前交付狀態
+這是已完成前後端程式、可部署的獨立專案。尚未連到你的 GitHub／Supabase 帳號，因此目前沒有正式學生帳號或已上線的雲端網址。config.js 預設留空，登入頁會顯示尚未連接。
+可先開啟套件外的 quiet-study.html 試玩墨墨與書房。班級版必須完成以下設定才能登入。
+
+架構
+GitHub Pages：公開的 HTML / CSS / JS 與原創插畫。
+Supabase Auth：密碼驗證、雜湊與登入工作階段。學生可使用老師指定的帳號，不需要個人 Email。
+Supabase Database：學生資料、個人書房、筆記與歷程。
+Supabase Edge Function：檢查老師權限、批次建立帳號、重設密碼及同步版本。
+管理金鑰只使用 Supabase 的伺服器環境變數，不放 GitHub 或瀏覽器。
+本版沒有 AI API 或付費功能；服務商的使用限制／費用請在建置時查看各平台方案。
+
+一、建立 Supabase 專案
+1. 登入 Supabase，以新的獨立專案開始；記下 Project URL。
+2. SQL Editor 執行 supabase/schema.sql（全檔一次執行）。這份初始化腳本僅供新專案，之後請用遷移管理修改。
+3. Authentication 設定中，關閉一般使用者自行註冊（Allow new users to sign up）。帳號由老師管理功能建立。
+4. 將 Auth 最短密碼長度設為 12 字；保留登入速率限制。若啟用外洩密碼防護，匯入可能拒絕弱密碼，會回報未完成列。
+5. 保留 Auth 密碼驗證。學生的內部 Email 使用 <帳號>@students.quiet-study.invalid，這是系統識別用，不寄信；忘記密碼由老師重設。
+6. 不要對學生啟用依賴個人 Email 的驗證／密碼復原流程。老師建議使用真實 Email，以利自行復原密碼。
+
+二、建立第一位老師
+1. Authentication → Users → Add user，以老師真實 Email 及至少 12 字的密碼建立使用者，標記 Email 已確認。老師用該 Email 登入。
+2. 複製該使用者的 User UID。
+3. 開啟 supabase/bootstrap-teacher.sql，把全為 0 的 UUID 換成該 UID；可修改 teacher01 與老師稱呼。
+4. 只在 SQL Editor 執行修改後的語句。不要把老師 Email、密碼或真實學生資料提交到 GitHub。
+5. 若要新增其他老師，以同樣方式新增獨立老師 Profile。各老師只能管理自己建立的學生。
+
+三、部署 Edge Function
+需要 Supabase CLI，或使用 Supabase Dashboard 的函式編輯器。
+CLI 路徑：在專案目錄依序執行：
+  supabase login
+  supabase link --project-ref <你的 Project Ref>
+  supabase secrets set ALLOWED_ORIGIN=https://<你的GitHub帳號>.github.io
+  supabase functions deploy classroom
+supabase/config.toml 的 verify_jwt=false 是刻意設定：函式每次都向 Supabase Auth 驗證 Bearer token，再檢查帳號角色、停用狀態與工作階段；不是匿名管理入口。
+ALLOWED_ORIGIN 只填來源，不含 /專案名稱 路徑或末尾斜線。使用自訂網域時改成該 HTTPS 來源。
+SUPABASE_URL、SUPABASE_ANON_KEY、SUPABASE_SERVICE_ROLE_KEY 使用 Supabase 自動提供的伺服器預設值。不要把它們複製到前端；前端只放 Publishable key。
+Dashboard 路徑：建立名為 classroom 的函式，內容使用 supabase/functions/classroom/index.ts；設定 ALLOWED_ORIGIN 與相同的 JWT 驗證選項。
+
+四、發布到新的 GitHub 專案
+1. 建立新的獨立 repository，例如 quiet-study-classroom，不要覆蓋個人網站專案。
+2. 把本資料夾的內容放在 repository 根目錄，包含 .github/workflows/pages.yml 與 .nojekyll。
+3. 編輯 config.js：只填 Supabase Project URL 與 Publishable key（sb_publishable_...），或舊版 anon key。這兩項可以公開。
+4. 絕對不要填入 service_role 或 sb_secret 管理金鑰；誤放時須立即在 Supabase 撤銷／輪替該金鑰，不能只刪除檔案。
+5. GitHub → Settings → Pages → Source 選 GitHub Actions。推送 main 後，工作流程會檢查公開設定並部署。
+6. 預期網址：https://<GitHub帳號>.github.io/quiet-study-classroom/ 。這是格式示例，不是已部署網址。
+7. 工作流程只部署指定前端檔案，不把 SQL、函式、測試或真實名冊上傳到 Pages。
+8. 若組織限制 Pages / Actions，需由該帳號管理者開啟。
+
+五、老師匯入學生
+1. 以老師 Email 登入，點「班級管理」。
+2. 下載 CSV 範本，用 Excel、Numbers 或 Google Sheets 編輯。
+3. 支援 .xlsx 第一張工作表與 UTF-8 .csv。每批 1–50 人，最多 2 MB。
+4. 欄位：帳號、初始密碼、姓名、班級、座號；也接受 username / password / name / class / seat。
+5. 帳號：英文字母開頭，3–40 字，可用英文、數字、點、底線、連字號；大小寫會統一成小寫，整個專案內不可重複。多班可使用班級前綴，例如 a10101。
+6. 初始密碼留空會安全產生；自行填寫須 12–128 字。名冊中的密碼不要使用學生生日或學號。
+7. 座號欄請設定成「文字」以保留 01。Excel 若已轉成數字 1，匯入無法自動還原 01。
+8. 名冊請使用純值；公式需先貼上為值。CSV 請以 UTF-8 匯出。舊版瀏覽器不支援 Excel 解壓時，請改用 CSV。
+9. 選檔後先看預覽，錯誤或重複帳號需修正後重傳。預覽不回傳明文密碼。
+10. 確認後批次建立。Auth 與資料庫不是同一交易，若服務中斷可能部分成功；頁面會顯示成功數與失敗帳號，不會假裝整批成功。
+11. 立即下載該批成功帳號的初始登入 CSV，分別提供給學生。關閉管理視窗後不再顯示初始密碼；遺失時可重設。
+12. 若網路中斷而不知道哪些帳號已建立，先重新整理學生清單，不要直接重複整批提交；已存在帳號可重設密碼取得新的初始登入資料。
+13. 真實名冊與初始登入資料請保存在老師自己的安全位置，絕不提交到 GitHub。
+
+六、學生登入與同步
+學生使用指定帳號與初始密碼登入；首次必須改密碼，才能讀寫正式書房。
+正式資料會自動同步。請確認頁面上方顯示「已同步至雲端」後，再換裝置或關頁。
+登入資訊只保留在該分頁的瀏覽器工作階段；書房進度保存在雲端。新裝置重新登入可繼續。
+關頁或長時間離線前請先完成同步；尚未送出的資料不保證關頁後恢復。
+兩台裝置同時修改時，較舊版本會停止寫入，提示先下載本頁備份，再載入雲端版本；不會直接覆蓋另一台。
+試玩模式每輪 5 秒，不上傳雲端；登出或重新載入班級版後，試玩資料不保留。
+老師停用帳號後，該學生不能再讀寫。重設密碼後，舊工作階段失效，新登入須再次改密碼。
+刪除學生會刪除其 Auth 帳號、書房與筆記，操作有確認步驟，無法復原。
+老師只看完成數、分鐘與筆記數，不讀取學生筆記內容。紀錄是自主學習用途，不是防作弊或考試評分系統。
+
+七、墨墨動態互動
+點書房中的墨墨，或按「摸摸牠」：蹭頭與愛心。
+「餵點心」：出現點心並低頭吃；不扣書籤幣。
+「玩毛線球」：追球跳動。
+開始專注：安靜呼吸、睡意符號；暫停：伸懶腰；完成：跳躍慶祝。
+支援鍵盤 Enter／空白鍵互動；系統偏好減少動態時不播放動畫。
+
+八、驗證範圍
+單機版原 13 項計時／保存／獎勵檢查通過。
+新增 CSV 與實際壓縮 XLSX 解析、名冊欄位檢查、老師／學生權限、建立失敗處理、初始密碼遮蔽、雲端版本衝突與墨墨互動的程式測試通過。
+雲端端點測試使用模擬 Supabase 回應；SQL 已做程式審查，未在真實 Supabase 專案執行。
+尚未連接雲端帳號，因此真實 RLS、Auth、Edge 部署、跨裝置登入與 GitHub Actions 必須在完成服務設定後做端到端驗收。
+目前環境無法啟動測試瀏覽器，手機實際畫面與動畫流暢度仍未完成渲染實測。
+
+九、上線前驗收
+以兩個不同瀏覽器登入同一位測試學生，確認進度同步。
+另建第二位學生，確認看不到第一位的筆記與收藏。
+學生不得呼叫老師匯入／管理功能；另一位老師不得管理本班學生。
+跑完「匯入 → 初始登入 → 改密碼 → 完成 5 秒試玩 → 正式紀錄保存 → 重設／停用」流程。
+確認試玩紀錄不出現在老師的正式統計。
+在手機寬度 320、390、430 與實際 iOS / Android 上檢查佈局、點擊與中文輸入。
+Supabase 資料庫請依平台功能定期備份；免費與付費方案的備份、暫停、配額不同，請在正式帶班前確認。
+
+官方參考
+GitHub Pages：https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages
+Supabase Auth：https://supabase.com/docs/guides/auth
+伺服器管理帳號：https://supabase.com/docs/reference/javascript/auth-admin-createuser
+函式驗證：https://supabase.com/docs/guides/functions/auth
+函式環境變數：https://supabase.com/docs/guides/functions/secrets

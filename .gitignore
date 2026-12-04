@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+_site/
+students*.csv
+students*.xlsx
+*學生名冊*
+*初始登入資料*
+.DS_Store
+supabase/.temp/
