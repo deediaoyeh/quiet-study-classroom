@@ -11,20 +11,20 @@
 
 ## 部署狀態
 
-程式已備妥，尚待連接並設定 Supabase。`config.js` 預設留空，因此尚不能登入；沒有預設老師或學生密碼。
+Supabase 資料庫與後端函式已部署，並通過 20 項真實雲端測試。網站前端發布狀態請查看 GitHub Actions。首次使用由擁有者透過一次性啟用碼建立老師帳號，沒有預設密碼。
 
 請先閱讀 [部署與操作說明](./部署與操作說明.txt)。這是獨立專案，不修改既有個人網站。
 
 ## 部署順序
 
 1. 在新的 Supabase 專案執行 `supabase/schema.sql`。
-2. 依 `supabase/bootstrap-teacher.sql` 建立老師 Profile。
+2. 使用擁有者的一次性啟用碼在網站建立老師帳號。
 3. 部署 `supabase/functions/classroom/index.ts`，設定允許的網站來源。
 4. 在 `config.js` 填入 Project URL 與可公開的 Publishable key。
 5. GitHub Settings → Pages 選擇 GitHub Actions，完成發布。
 
-**不要提交學生名冊、初始密碼、`service_role` 或 `sb_secret` 管理金鑰。** 密碼驗證由 Supabase Auth 處理，管理金鑰只在伺服器使用。
+**不要提交學生名冊、初始密碼、`service_role`、`sb_secret` 管理金鑰或老師啟用碼。** 密碼驗證由 Supabase Auth 處理，管理金鑰只在伺服器使用。
 
 ## 驗證限制
 
-已完成程式層級測試與模擬雲端端點測試。真實 Supabase 權限、跨裝置登入、GitHub Pages 部署及手機渲染需在連接帳號後驗收；目前不可視為已上線的班級系統。
+已完成程式層級測試及 20 項真實雲端端點測試，包含兩次獨立登入還原、RLS 隔離、初始改密碼、同步衝突及密碼重設失效。臨時測試帳號與進度已清除。手機畫面與正式老師啟用仍需最終驗收。
